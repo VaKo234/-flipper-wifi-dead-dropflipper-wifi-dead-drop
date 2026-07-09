@@ -3,21 +3,14 @@
 #include <gui/view_dispatcher.h>
 #include <gui/scene_manager.h>
 #include <gui/modules/menu.h>
-#include <gui/modules/text_input.h>
-#include <gui/modules/widget.h>
-#include <gui/modules/popup.h>
 #include <notification/notification_messages.h>
 
-#include "menu.h"
-#include "wifi_dead_drop.h"
-
-typedef struct {
-    Gui* gui;
-    ViewDispatcher* view_dispatcher;
-    SceneManager* scene_manager;
-    Menu* menu;
-    NotificationApp* notifications;
-} WiFiDeadDropApp;
+#include "include/app.h"
+#include "include/uart_driver.h"
+#include "include/views/menu_view.h"
+#include "include/views/messages_view.h"
+#include "include/views/write_view.h"
+#include "include/views/settings_view.h"
 
 static WiFiDeadDropApp* app_alloc(void) {
     WiFiDeadDropApp* app = malloc(sizeof(WiFiDeadDropApp));
@@ -30,18 +23,31 @@ static WiFiDeadDropApp* app_alloc(void) {
     
     view_dispatcher_enable_queue(app->view_dispatcher);
     view_dispatcher_attach_to_gui(app->view_dispatcher, app->gui, ViewDispatcherTypeFullscreen);
-    view_dispatcher_set_event_callback_context(app->view_dispatcher, app);
     
-    app->menu = menu_alloc();
+    // Initialize settings
+    strcpy(app->device_name, "Flipper");
+    app->uart_baudrate = 115200;
+    app->uart_connected = false;
+    app->message_count = 0;
+    
+    // Create stream buffer for UART
+    app->uart_rx_buffer = furi_stream_buffer_alloc(UART_BUFFER_SIZE, 1);
     
     return app;
 }
 
 static void app_free(WiFiDeadDropApp* app) {
-    view_dispatcher_remove_view(app->view_dispatcher, 0);
+    uart_deinit(app);
+    
+    view_dispatcher_remove_view(app->view_dispatcher, WiFiDeadDropSceneMenu);
+    view_dispatcher_remove_view(app->view_dispatcher, WiFiDeadDropSceneMessages);
+    view_dispatcher_remove_view(app->view_dispatcher, WiFiDeadDropSceneWrite);
+    view_dispatcher_remove_view(app->view_dispatcher, WiFiDeadDropSceneSettings);
+    
     view_dispatcher_free(app->view_dispatcher);
     scene_manager_free(app->scene_manager);
-    menu_free(app->menu);
+    
+    furi_stream_buffer_free(app->uart_rx_buffer);
     
     furi_record_close(RECORD_GUI);
     furi_record_close(RECORD_NOTIFICATION);
@@ -54,10 +60,17 @@ int32_t wifi_dead_drop_app(void* p) {
     
     WiFiDeadDropApp* app = app_alloc();
     
-    // Vytvoření hlavního menu
-    menu_callback_t menu_callback = menu_get_callback(app->menu);
-    view_dispatcher_add_view(app->view_dispatcher, 0, menu_get_view(app->menu));
-    view_dispatcher_switch_to_view(app->view_dispatcher, 0);
+    // Initialize UART
+    uart_init(app);
+    
+    // Add views
+    view_dispatcher_add_view(app->view_dispatcher, WiFiDeadDropSceneMenu, menu_view_alloc(app));
+    view_dispatcher_add_view(app->view_dispatcher, WiFiDeadDropSceneMessages, messages_view_alloc(app));
+    view_dispatcher_add_view(app->view_dispatcher, WiFiDeadDropSceneWrite, write_view_alloc(app));
+    view_dispatcher_add_view(app->view_dispatcher, WiFiDeadDropSceneSettings, settings_view_alloc(app));
+    
+    // Switch to menu
+    view_dispatcher_switch_to_view(app->view_dispatcher, WiFiDeadDropSceneMenu);
     
     view_dispatcher_run(app->view_dispatcher);
     
