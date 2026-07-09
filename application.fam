@@ -1,0 +1,12 @@
+App(
+    appid="flipper_wifi_dead_drop",
+    name="WiFi Dead Drop",
+    apptype=FlipperAppType.EXTERNAL,
+    entry_point="wifi_dead_drop_app",
+    requires=["gui", "notification"],
+    stack_size=2048,
+    icon="icon.png",
+    author="VaKo234",
+    version="1.0.0",
+    category="Tools",
+)

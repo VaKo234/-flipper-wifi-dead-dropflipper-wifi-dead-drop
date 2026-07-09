@@ -1,0 +1,21 @@
+# Build files
+build/
+*.o
+*.a
+*.so
+*.d
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# macOS
+.DS_Store
+
+# Flipper specific
+.ufbt-state
+.env
+.ufbt/
